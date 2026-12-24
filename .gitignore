@@ -22,5 +22,5 @@
 .DS_Store
 /firmware/application/.vscode
 /firmware/application/_build
-/firmware/application/cmake/BlueBusApplication
+/firmware/application/cmake
 /firmware/application/out
