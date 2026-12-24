@@ -307,6 +307,13 @@
 #define IBUS_LM_HOME_OFF 0
 #define IBUS_LM_HOME_WELCOME 1
 #define IBUS_LM_HOME_FOLLOW 2
+// Bulbs to activate for Welcome / Follow Me Home lights
+// Bitmask, any combination is valid. These values are stored in the EEPROM
+#define IBUS_LM_HOME_BULB_PARKING 0x01
+#define IBUS_LM_HOME_BULB_HIGH_BEAM 0x02
+#define IBUS_LM_HOME_BULB_LOW_BEAM 0x04
+#define IBUS_LM_HOME_BULB_FOG 0x08
+#define IBUS_LM_HOME_BULB_COMBINATIONS 15
 
 #define IBUS_LM_BULB_OFF 0x00
 
@@ -369,6 +376,10 @@
 // High Beam Left + Right = Byte 5, Tail Lamp Left = Byte 5, Tail Lamp Right = Byte 6
 #define IBUS_LSZ_HIGH_BEAM_L 0x10
 #define IBUS_LSZ_HIGH_BEAM_R 0x20
+// Low Beam Left + Right = Byte 5, Front Fog Lamps (Both) = Byte 6
+#define IBUS_LSZ_LOW_BEAM_L 0x04
+#define IBUS_LSZ_LOW_BEAM_R 0x02
+#define IBUS_LSZ_FOG_FRONT 0x01
 #define IBUS_LSZ_TAIL_LAMP_L 0x40
 #define IBUS_LSZ_TAIL_LAMP_R 0x08
 
@@ -787,6 +798,9 @@ IBusDateTime_t IBusGetEpochAsDateTime(uint32_t);
 uint8_t IBusGetLMCodingIndex(uint8_t *);
 uint8_t IBusGetLMDiagnosticIndex(uint8_t *);
 uint8_t IBusGetLMDimmerChecksum(uint8_t *);
+uint8_t IBusGetLMHomeBulbs(IBus_t *, uint8_t);
+uint8_t IBusGetLMHomeBulbsNext(IBus_t *, uint8_t, uint8_t);
+uint8_t IBusGetLMHomeBulbsSupported(IBus_t *);
 uint8_t IBusGetLMVariant(uint8_t *);
 uint8_t IBusGetNavDiagnosticIndex(uint8_t *);
 uint8_t IBusGetNavHWVersion(uint8_t *);
@@ -841,7 +855,7 @@ void IBusCommandIKECheckControlDisplayWrite(IBus_t *, char *);
 void IBusCommandIKECheckControlDisplayClear(IBus_t *);
 void IBusCommandIKENumbericDisplayWrite(IBus_t *, uint8_t, uint8_t);
 void IBusCommandIKENumbericDisplayClear(IBus_t *);
-void IBusCommandLMActivateBulbs(IBus_t *, uint8_t, uint8_t, uint8_t);
+void IBusCommandLMActivateBulbs(IBus_t *, uint8_t, uint8_t, uint8_t, uint8_t);
 void IBusCommandLMGetClusterIndicators(IBus_t *);
 void IBusCommandLMGetRedundantData(IBus_t *);
 void IBusCommandMIDButtonPress(IBus_t *, uint8_t, uint8_t);

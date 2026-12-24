@@ -351,7 +351,13 @@ static void HandlerIBusLMActivateBulbs(
     ) {
         IBusCommandDIATerminateDiag(context->ibus, IBUS_DEVICE_LCM);
     } else {
-        IBusCommandLMActivateBulbs(context->ibus, blinkers, parkingLamps, homeLights);
+        IBusCommandLMActivateBulbs(
+            context->ibus,
+            blinkers,
+            parkingLamps,
+            homeLights,
+            ConfigGetSetting(CONFIG_SETTING_COMFORT_HOME_LIGHTS_BULBS)
+        );
     }
 }
 
