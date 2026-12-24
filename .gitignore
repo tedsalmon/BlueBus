@@ -19,3 +19,8 @@
 /hardware/v*/BlueBus.*#*
 /hardware/v*/BlueBus.bom
 /hardware/eagle.epf
+.DS_Store
+/firmware/application/.vscode
+/firmware/application/_build
+/firmware/application/cmake/BlueBusApplication
+/firmware/application/out

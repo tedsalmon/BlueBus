@@ -194,28 +194,9 @@ static void CD53SetTempDisplayText(
     TimerResetScheduledTask(context->displayUpdateTaskId);
 }
 
-/**
- * CD53GetDisplayTextLen()
- *     Description:
- *         Get the number of characters the current radio can display at once.
- *         The Business CD / Cassette radios use CD53_DISPLAY_TEXT_LEN_BUSINESS,
- *         all other single line radios keep the default width.
- *     Params:
- *         CD53Context_t *context - The CD53 context
- *     Returns:
- *         uint8_t - The display width in characters
- */
-static uint8_t CD53GetDisplayTextLen(CD53Context_t *context)
-{
-    if (context->radioType == CONFIG_UI_CD53) {
-        return CD53_DISPLAY_TEXT_LEN_BUSINESS;
-    }
-    return CD53_DISPLAY_TEXT_LEN;
-}
-
 static void CD53RedisplayText(CD53Context_t *context)
 {
-    if (context->mainDisplay.length <= CD53GetDisplayTextLen(context)) {
+    if (context->mainDisplay.length <= CD53_DISPLAY_TEXT_LEN) {
         context->mainDisplay.index = 0;
         TimerResetScheduledTask(context->displayUpdateTaskId);
     }
@@ -677,7 +658,6 @@ void CD53TimerDisplay(void *ctx)
     if (context->scrollTick < 3) {
         context->scrollTick++;
     }
-    uint8_t displayTextLen = CD53GetDisplayTextLen(context);
     // Display the temp text, if there is any
     if (context->tempDisplay.status > CD53_DISPLAY_STATUS_OFF) {
         if (context->tempDisplay.timeout == 0) {
@@ -706,7 +686,7 @@ void CD53TimerDisplay(void *ctx)
             }
             context->tempDisplay.status = CD53_DISPLAY_STATUS_ON;
         }
-        if (context->mainDisplay.length <= displayTextLen) {
+        if (context->mainDisplay.length <= CD53_DISPLAY_TEXT_LEN) {
             context->mainDisplay.index = 0;
         }
     } else {
@@ -717,14 +697,14 @@ void CD53TimerDisplay(void *ctx)
             context->mainDisplay.timeout == 0 ||
             context->mainDisplay.timeout == CD53_TIMEOUT_SCROLL_STOP_NEXT_ITR
         ) {
-            if (context->mainDisplay.length > displayTextLen) {
+            if (context->mainDisplay.length > CD53_DISPLAY_TEXT_LEN) {
                 // Only advance scroll position every 3 ticks -- 325ms
                 if (context->scrollTick < 3 && context->mainDisplay.index != 0) {
                     return;
                 }
                 context->scrollTick = 0;
-                char text[CD53_DISPLAY_TEXT_LEN_MAX + 1] = {0};
-                uint8_t textLength = displayTextLen;
+                char text[CD53_DISPLAY_TEXT_LEN + 1] = {0};
+                uint8_t textLength = CD53_DISPLAY_TEXT_LEN;
                 uint8_t idxEnd = context->mainDisplay.index + textLength;
                 // Prevent strncpy() from going out of bounds
                 if (idxEnd >= context->mainDisplay.length) {
@@ -772,7 +752,7 @@ void CD53TimerDisplay(void *ctx)
                     if (context->mode == CD53_MODE_ACTIVE) {
                         if (metaMode == MENU_SINGLELINE_SETTING_METADATA_MODE_CHUNK) {
                             context->mainDisplay.timeout = 8;
-                            context->mainDisplay.index += displayTextLen;
+                            context->mainDisplay.index += CD53_DISPLAY_TEXT_LEN;
                         } else if (metaMode == MENU_SINGLELINE_SETTING_METADATA_MODE_PARTY ||
                             metaMode == MENU_SINGLELINE_SETTING_METADATA_MODE_PARTY_SINGLE
                         ) {
