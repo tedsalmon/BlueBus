@@ -1490,6 +1490,120 @@ uint8_t IBusGetLMDimmerChecksum(uint8_t *packet)
 }
 
 /**
+ * IBusGetLMHomeBulbsSupported()
+ *     Description:
+ *        Get the bulbs that the light module can use for the Welcome / Follow
+ *        Me Home lights. The low beam and fog lamp bits are only known for
+ *        the LSZ variants. The ZKEBC1 variants (R50/R52/R53) have no separate
+ *        light module, so we cannot activate any bulbs on them.
+ *     Params:
+ *         IBus_t *ibus - The pointer to the IBus_t object
+ *     Returns:
+ *         uint8_t - Bitmask of IBUS_LM_HOME_BULB_*, zero if unsupported
+ */
+uint8_t IBusGetLMHomeBulbsSupported(IBus_t *ibus)
+{
+    if (
+        ibus->lmVariant == IBUS_LM_ZKEBC1 ||
+        ibus->lmVariant == IBUS_LM_ZKEBC1RD
+    ) {
+        return 0;
+    }
+    uint8_t supported = IBUS_LM_HOME_BULB_HIGH_BEAM | IBUS_LM_HOME_BULB_PARKING;
+    if (
+        ibus->lmVariant == IBUS_LM_LSZ ||
+        ibus->lmVariant == IBUS_LM_LSZ_2 ||
+        ibus->lmVariant == IBUS_LM_LM2_83
+    ) {
+        supported |= IBUS_LM_HOME_BULB_LOW_BEAM | IBUS_LM_HOME_BULB_FOG;
+    }
+    return supported;
+}
+
+/**
+ * IBusGetLMHomeBulbs()
+ *     Description:
+ *        Limit the given Welcome / Follow Me Home bulbs to those that the light
+ *        module supports. Defaults to the high beams if there are none left.
+ *     Params:
+ *         IBus_t *ibus - The pointer to the IBus_t object
+ *         uint8_t bulbs - Bitmask of IBUS_LM_HOME_BULB_*
+ *     Returns:
+ *         uint8_t - Bitmask of IBUS_LM_HOME_BULB_*, never zero
+ */
+uint8_t IBusGetLMHomeBulbs(IBus_t *ibus, uint8_t bulbs)
+{
+    bulbs = bulbs & IBusGetLMHomeBulbsSupported(ibus);
+    if (bulbs == 0) {
+        return IBUS_LM_HOME_BULB_HIGH_BEAM;
+    }
+    return bulbs;
+}
+
+/**
+ * IBusGetLMHomeBulbsNext()
+ *     Description:
+ *        Get the next bulb combination for the settings menus, skipping
+ *        any combination that the light module does not support
+ *     Params:
+ *         IBus_t *ibus - The pointer to the IBus_t object
+ *         uint8_t bulbs - The current bitmask of IBUS_LM_HOME_BULB_*
+ *         uint8_t direction - Forwards or backwards (0x00 and 0x01 respectively)
+ *     Returns:
+ *         uint8_t - Bitmask of IBUS_LM_HOME_BULB_*
+ */
+uint8_t IBusGetLMHomeBulbsNext(IBus_t *ibus, uint8_t bulbs, uint8_t direction)
+{
+    static const uint8_t combinations[IBUS_LM_HOME_BULB_COMBINATIONS] = {
+        IBUS_LM_HOME_BULB_HIGH_BEAM,
+        IBUS_LM_HOME_BULB_LOW_BEAM,
+        IBUS_LM_HOME_BULB_PARKING,
+        IBUS_LM_HOME_BULB_FOG,
+        IBUS_LM_HOME_BULB_HIGH_BEAM | IBUS_LM_HOME_BULB_LOW_BEAM,
+        IBUS_LM_HOME_BULB_HIGH_BEAM | IBUS_LM_HOME_BULB_PARKING,
+        IBUS_LM_HOME_BULB_HIGH_BEAM | IBUS_LM_HOME_BULB_FOG,
+        IBUS_LM_HOME_BULB_LOW_BEAM | IBUS_LM_HOME_BULB_PARKING,
+        IBUS_LM_HOME_BULB_LOW_BEAM | IBUS_LM_HOME_BULB_FOG,
+        IBUS_LM_HOME_BULB_PARKING | IBUS_LM_HOME_BULB_FOG,
+        IBUS_LM_HOME_BULB_HIGH_BEAM |
+            IBUS_LM_HOME_BULB_LOW_BEAM |
+            IBUS_LM_HOME_BULB_PARKING,
+        IBUS_LM_HOME_BULB_HIGH_BEAM |
+            IBUS_LM_HOME_BULB_LOW_BEAM |
+            IBUS_LM_HOME_BULB_FOG,
+        IBUS_LM_HOME_BULB_HIGH_BEAM |
+            IBUS_LM_HOME_BULB_PARKING |
+            IBUS_LM_HOME_BULB_FOG,
+        IBUS_LM_HOME_BULB_LOW_BEAM |
+            IBUS_LM_HOME_BULB_PARKING |
+            IBUS_LM_HOME_BULB_FOG,
+        IBUS_LM_HOME_BULB_HIGH_BEAM |
+            IBUS_LM_HOME_BULB_LOW_BEAM |
+            IBUS_LM_HOME_BULB_PARKING |
+            IBUS_LM_HOME_BULB_FOG
+    };
+    uint8_t supported = IBusGetLMHomeBulbsSupported(ibus);
+    uint8_t idx = 0;
+    bulbs = IBusGetLMHomeBulbs(ibus, bulbs);
+    if (supported == 0) {
+        return bulbs;
+    }
+    while (idx < IBUS_LM_HOME_BULB_COMBINATIONS - 1 && combinations[idx] != bulbs) {
+        idx++;
+    }
+    do {
+        if (direction == 0x00) {
+            idx = (idx + 1) % IBUS_LM_HOME_BULB_COMBINATIONS;
+        } else if (idx == 0) {
+            idx = IBUS_LM_HOME_BULB_COMBINATIONS - 1;
+        } else {
+            idx--;
+        }
+    } while ((combinations[idx] & supported) != combinations[idx]);
+    return combinations[idx];
+}
+
+/**
  * IBusGetLMVariant()
  *     Description:
  *        Get the light module variant, as per EDIABAS:
@@ -2899,14 +3013,14 @@ void IBusCommandIRISDisplayWrite(IBus_t *ibus, char *text)
  *     Description:
  *        Light module diagnostics: Activate bulbs via STEUERN diagnostic job.
  *        Handles blinkers, parking/side marker lights, and welcome/follow-me
- *        home lighting (high beams and/or side markers + tail lamps).
+ *        home lighting (the selected bulbs + tail lamps).
  *     Params:
  *         IBus_t *ibus - The pointer to the IBus_t object
  *         uint8_t blinkerSide - left or right blinker
  *         uint8_t parkingLights - Activate the parking lights
  *         uint8_t homeLights - IBUS_LM_HOME_OFF / WELCOME / FOLLOW
- *         uint8_t homeLightsBulbs - IBUS_LM_HOME_BULBS_HIGH_BEAM /
- *             SIDE_MARKER / BOTH - the bulbs used for the home lights
+ *         uint8_t homeLightsBulbs - Bitmask of IBUS_LM_HOME_BULB_*, the bulbs
+ *             used for the home lights
  *     Returns:
  *         void
  */
@@ -2925,12 +3039,12 @@ void IBusCommandLMActivateBulbs(
         homeLights == IBUS_LM_HOME_WELCOME ||
         homeLights == IBUS_LM_HOME_FOLLOW
     );
-    uint8_t homeHighBeam = homeLightsActive &&
-        homeLightsBulbs != IBUS_LM_HOME_BULBS_SIDE_MARKER;
-    uint8_t homeSideMarker = homeLightsActive && (
-        homeLightsBulbs == IBUS_LM_HOME_BULBS_SIDE_MARKER ||
-        homeLightsBulbs == IBUS_LM_HOME_BULBS_BOTH
-    );
+    uint8_t homeBulbs = 0;
+    if (homeLightsActive) {
+        homeBulbs = IBusGetLMHomeBulbs(ibus, homeLightsBulbs);
+    }
+    uint8_t homeHighBeam = (homeBulbs & IBUS_LM_HOME_BULB_HIGH_BEAM) != 0;
+    uint8_t homeParking = (homeBulbs & IBUS_LM_HOME_BULB_PARKING) != 0;
     if (ibus->lmVariant == IBUS_LM_LME38) {
         switch (blinkerSide) {
             case IBUS_LM_BLINKER_LEFT:
@@ -2948,7 +3062,7 @@ void IBusCommandLMActivateBulbs(
         if (
             parkingLights == IBUS_LM_PARK_LIGHTS_FRONT ||
             parkingLights == IBUS_LM_PARK_LIGHTS_FRONT_AND_REAR ||
-            homeSideMarker
+            homeParking
         ) {
             parkingLightLeft = IBUS_LME38_SIDE_MARKER_LEFT;
             parkingLightRight = IBUS_LME38_SIDE_MARKER_RIGHT;
@@ -3010,7 +3124,7 @@ void IBusCommandLMActivateBulbs(
         if (
             parkingLights == IBUS_LM_PARK_LIGHTS_FRONT ||
             parkingLights == IBUS_LM_PARK_LIGHTS_FRONT_AND_REAR ||
-            homeSideMarker
+            homeParking
         ) {
             parkingLightLeft = IBUS_LCM_SIDE_MARKER_LEFT;
             parkingLightRight = IBUS_LCM_SIDE_MARKER_RIGHT;
@@ -3078,7 +3192,7 @@ void IBusCommandLMActivateBulbs(
         if (
             parkingLights == IBUS_LM_PARK_LIGHTS_FRONT ||
             parkingLights == IBUS_LM_PARK_LIGHTS_FRONT_AND_REAR ||
-            homeSideMarker
+            homeParking
         ) {
             parkingLightLeft = IBUS_LCM_SIDE_MARKER_LEFT;
             parkingLightRight = IBUS_LCM_SIDE_MARKER_RIGHT;
@@ -3143,7 +3257,7 @@ void IBusCommandLMActivateBulbs(
         if (
             parkingLights == IBUS_LM_PARK_LIGHTS_FRONT ||
             parkingLights == IBUS_LM_PARK_LIGHTS_FRONT_AND_REAR ||
-            homeSideMarker
+            homeParking
         ) {
             parkingLightLeft = IBUS_LSZ_SIDE_MARKER_LEFT;
             parkingLightRight = IBUS_LSZ_SIDE_MARKER_RIGHT;
@@ -3156,6 +3270,14 @@ void IBusCommandLMActivateBulbs(
         if (homeHighBeam) {
             highBeam = IBUS_LSZ_HIGH_BEAM_L | IBUS_LSZ_HIGH_BEAM_R;
         }
+        uint8_t lowBeam = IBUS_LM_BULB_OFF;
+        if (homeBulbs & IBUS_LM_HOME_BULB_LOW_BEAM) {
+            lowBeam = IBUS_LSZ_LOW_BEAM_L | IBUS_LSZ_LOW_BEAM_R;
+        }
+        uint8_t fogFront = IBUS_LM_BULB_OFF;
+        if (homeBulbs & IBUS_LM_HOME_BULB_FOG) {
+            fogFront = IBUS_LSZ_FOG_FRONT;
+        }
         if (homeLightsActive) {
             tailLeft = IBUS_LSZ_TAIL_LAMP_L;
             tailRight = IBUS_LSZ_TAIL_LAMP_R;
@@ -3167,8 +3289,8 @@ void IBusCommandLMActivateBulbs(
             IBUS_LSZ_HEADLIGHT_OFF,
             blinker,
             parkingLightRight,
-            parkingLightLeft | highBeam | tailLeft,
-            tailRight,
+            parkingLightLeft | highBeam | lowBeam | tailLeft,
+            tailRight | fogFront,
             ibus->lmLoadFrontVoltage,
             0x00,
             ibus->lmDimmerVoltage,

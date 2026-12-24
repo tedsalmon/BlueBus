@@ -52,6 +52,27 @@ static uint8_t SETTINGS_TO_CONFIG_MAP[] = {
     CONFIG_SETTING_VISUAL_PDC
 };
 
+// Welcome / Follow Me Home bulbs, indexed by the IBUS_LM_HOME_BULB_* bitmask
+// Kept to 11 characters or less to fit the CD53 display without scrolling
+static char *HOME_BULBS_TEXT[] = {
+    "High Beam",
+    "Parking",
+    "High Beam",
+    "High+Park",
+    "Low Beam",
+    "Low+Park",
+    "High+Low",
+    "Hi+Lo+Park",
+    "Fog Lights",
+    "Park+Fog",
+    "High+Fog",
+    "Hi+Park+Fog",
+    "Low+Fog",
+    "Lo+Park+Fog",
+    "Hi+Lo+Fog",
+    "All Lights"
+};
+
 /**
  * MenuSingleLineInit()
  *     Description:
@@ -505,6 +526,16 @@ void MenuSingleLineSettingsScroll(MenuSingleLineContext_t *context, uint8_t dire
                 nextOption--;
             }
         }
+        // Hide the home lights bulbs if we cannot activate them on this vehicle
+        if (nextOption == MENU_SINGLELINE_SETTING_IDX_HOME_LIGHTS_BULBS &&
+            IBusGetLMHomeBulbsSupported(context->ibus) == 0
+        ) {
+            if (direction == 0x00) {
+                nextOption++;
+            } else {
+                nextOption--;
+            }
+        }
         MenuSingleLineSettingsNextSetting(context, nextOption);
     } else if (context->settingMode == MENU_SINGLELINE_SETTING_MODE_SCROLL_VALUES) {
         MenuSingleLineSettingsNextValue(context, direction);
@@ -895,30 +926,18 @@ void MenuSingleLineSettingsNextSetting(MenuSingleLineContext_t *context, uint8_t
         }
     }
     if (nextMenu == MENU_SINGLELINE_SETTING_IDX_HOME_LIGHTS_BULBS) {
-        context->settingValue = ConfigGetSetting(CONFIG_SETTING_COMFORT_HOME_LIGHTS_BULBS);
-        if (context->settingValue == CONFIG_SETTING_HOME_LIGHTS_BULBS_SIDE_MARKER) {
-            MenuSingleLineSetDisplayText(
-                context,
-                "Home Bulbs: Side Marker",
-                0,
-                MENU_SINGLELINE_DISPLAY_UPDATE_MAIN
-            );
-        } else if (context->settingValue == CONFIG_SETTING_HOME_LIGHTS_BULBS_BOTH) {
-            MenuSingleLineSetDisplayText(
-                context,
-                "Home Bulbs: High+Side",
-                0,
-                MENU_SINGLELINE_DISPLAY_UPDATE_MAIN
-            );
-        } else {
-            context->settingValue = CONFIG_SETTING_HOME_LIGHTS_BULBS_HIGH_BEAM;
-            MenuSingleLineSetDisplayText(
-                context,
-                "Home Bulbs: High Beam",
-                0,
-                MENU_SINGLELINE_DISPLAY_UPDATE_MAIN
-            );
-        }
+        context->settingValue = IBusGetLMHomeBulbs(
+            context->ibus,
+            ConfigGetSetting(CONFIG_SETTING_COMFORT_HOME_LIGHTS_BULBS)
+        );
+        char bulbsText[25] = {0};
+        snprintf(bulbsText, 25, "Home Bulbs: %s", HOME_BULBS_TEXT[context->settingValue]);
+        MenuSingleLineSetDisplayText(
+            context,
+            bulbsText,
+            0,
+            MENU_SINGLELINE_DISPLAY_UPDATE_MAIN
+        );
     }
     if (nextMenu == MENU_SINGLELINE_SETTING_IDX_ABOUT) {
         char firmwareVersion[6] = {0};
@@ -1349,32 +1368,17 @@ void MenuSingleLineSettingsNextValue(MenuSingleLineContext_t *context, uint8_t d
         }
     }
     if (context->settingIdx == MENU_SINGLELINE_SETTING_IDX_HOME_LIGHTS_BULBS) {
-        // Cycle: High Beam -> Side Marker -> Both -> High Beam
-        if (context->settingValue == CONFIG_SETTING_HOME_LIGHTS_BULBS_HIGH_BEAM) {
-            MenuSingleLineSetDisplayText(
-                context,
-                "Side Marker",
-                0,
-                MENU_SINGLELINE_DISPLAY_UPDATE_MAIN
-            );
-            context->settingValue = CONFIG_SETTING_HOME_LIGHTS_BULBS_SIDE_MARKER;
-        } else if (context->settingValue == CONFIG_SETTING_HOME_LIGHTS_BULBS_SIDE_MARKER) {
-            MenuSingleLineSetDisplayText(
-                context,
-                "High+Side",
-                0,
-                MENU_SINGLELINE_DISPLAY_UPDATE_MAIN
-            );
-            context->settingValue = CONFIG_SETTING_HOME_LIGHTS_BULBS_BOTH;
-        } else {
-            MenuSingleLineSetDisplayText(
-                context,
-                "High Beam",
-                0,
-                MENU_SINGLELINE_DISPLAY_UPDATE_MAIN
-            );
-            context->settingValue = CONFIG_SETTING_HOME_LIGHTS_BULBS_HIGH_BEAM;
-        }
+        context->settingValue = IBusGetLMHomeBulbsNext(
+            context->ibus,
+            context->settingValue,
+            direction
+        );
+        MenuSingleLineSetDisplayText(
+            context,
+            HOME_BULBS_TEXT[context->settingValue],
+            0,
+            MENU_SINGLELINE_DISPLAY_UPDATE_MAIN
+        );
     }
     if (context->settingIdx == MENU_SINGLELINE_SETTING_IDX_PAIRINGS) {
         if (context->settingValue == CONFIG_SETTING_OFF) {

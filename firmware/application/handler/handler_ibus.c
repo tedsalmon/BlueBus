@@ -351,22 +351,12 @@ static void HandlerIBusLMActivateBulbs(
     ) {
         IBusCommandDIATerminateDiag(context->ibus, IBUS_DEVICE_LCM);
     } else {
-        // Map the configured home lights bulbs to the I-Bus bulb selection
-        uint8_t homeLightsBulbs = IBUS_LM_HOME_BULBS_HIGH_BEAM;
-        switch (ConfigGetSetting(CONFIG_SETTING_COMFORT_HOME_LIGHTS_BULBS)) {
-            case CONFIG_SETTING_HOME_LIGHTS_BULBS_SIDE_MARKER:
-                homeLightsBulbs = IBUS_LM_HOME_BULBS_SIDE_MARKER;
-                break;
-            case CONFIG_SETTING_HOME_LIGHTS_BULBS_BOTH:
-                homeLightsBulbs = IBUS_LM_HOME_BULBS_BOTH;
-                break;
-        }
         IBusCommandLMActivateBulbs(
             context->ibus,
             blinkers,
             parkingLamps,
             homeLights,
-            homeLightsBulbs
+            ConfigGetSetting(CONFIG_SETTING_COMFORT_HOME_LIGHTS_BULBS)
         );
     }
 }
