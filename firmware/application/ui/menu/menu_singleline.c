@@ -25,6 +25,7 @@ static uint8_t SETTINGS_MENU[] = {
     MENU_SINGLELINE_SETTING_IDX_BLINKERS,
     MENU_SINGLELINE_SETTING_IDX_PARK_LIGHTS,
     MENU_SINGLELINE_SETTING_IDX_HOME_LIGHTS,
+    MENU_SINGLELINE_SETTING_IDX_HOME_LIGHTS_BULBS,
     MENU_SINGLELINE_SETTING_IDX_COMFORT_LOCKS,
     MENU_SINGLELINE_SETTING_IDX_COMFORT_UNLOCK,
     MENU_SINGLELINE_SETTING_IDX_VISUAL_PDC,
@@ -45,9 +46,31 @@ static uint8_t SETTINGS_TO_CONFIG_MAP[] = {
     CONFIG_SETTING_COMFORT_BLINKERS,
     CONFIG_SETTING_COMFORT_PARKING_LAMPS,
     CONFIG_SETTING_COMFORT_HOME_LIGHTS,
+    CONFIG_SETTING_COMFORT_HOME_LIGHTS_BULBS,
     CONFIG_SETTING_COMFORT_LOCKS,
     CONFIG_SETTING_COMFORT_UNLOCK,
     CONFIG_SETTING_VISUAL_PDC
+};
+
+// Welcome / Follow Me Home bulbs, indexed by the IBUS_LM_HOME_BULB_* bitmask
+// Kept to 11 characters or less to fit the CD53 display without scrolling
+static char *HOME_BULBS_TEXT[] = {
+    "High Beam",
+    "Parking",
+    "High Beam",
+    "High+Park",
+    "Low Beam",
+    "Low+Park",
+    "High+Low",
+    "Hi+Lo+Park",
+    "Fog Lights",
+    "Park+Fog",
+    "High+Fog",
+    "Hi+Park+Fog",
+    "Low+Fog",
+    "Lo+Park+Fog",
+    "Hi+Lo+Fog",
+    "All Lights"
 };
 
 /**
@@ -503,6 +526,16 @@ void MenuSingleLineSettingsScroll(MenuSingleLineContext_t *context, uint8_t dire
                 nextOption--;
             }
         }
+        // Hide the home lights bulbs if we cannot activate them on this vehicle
+        if (nextOption == MENU_SINGLELINE_SETTING_IDX_HOME_LIGHTS_BULBS &&
+            IBusGetLMHomeBulbsSupported(context->ibus) == 0
+        ) {
+            if (direction == 0x00) {
+                nextOption++;
+            } else {
+                nextOption--;
+            }
+        }
         MenuSingleLineSettingsNextSetting(context, nextOption);
     } else if (context->settingMode == MENU_SINGLELINE_SETTING_MODE_SCROLL_VALUES) {
         MenuSingleLineSettingsNextValue(context, direction);
@@ -891,6 +924,20 @@ void MenuSingleLineSettingsNextSetting(MenuSingleLineContext_t *context, uint8_t
                 MENU_SINGLELINE_DISPLAY_UPDATE_MAIN
             );
         }
+    }
+    if (nextMenu == MENU_SINGLELINE_SETTING_IDX_HOME_LIGHTS_BULBS) {
+        context->settingValue = IBusGetLMHomeBulbs(
+            context->ibus,
+            ConfigGetSetting(CONFIG_SETTING_COMFORT_HOME_LIGHTS_BULBS)
+        );
+        char bulbsText[25] = {0};
+        snprintf(bulbsText, 25, "Home Bulbs: %s", HOME_BULBS_TEXT[context->settingValue]);
+        MenuSingleLineSetDisplayText(
+            context,
+            bulbsText,
+            0,
+            MENU_SINGLELINE_DISPLAY_UPDATE_MAIN
+        );
     }
     if (nextMenu == MENU_SINGLELINE_SETTING_IDX_ABOUT) {
         char firmwareVersion[6] = {0};
@@ -1319,6 +1366,19 @@ void MenuSingleLineSettingsNextValue(MenuSingleLineContext_t *context, uint8_t d
             );
             context->settingValue = CONFIG_SETTING_OFF;
         }
+    }
+    if (context->settingIdx == MENU_SINGLELINE_SETTING_IDX_HOME_LIGHTS_BULBS) {
+        context->settingValue = IBusGetLMHomeBulbsNext(
+            context->ibus,
+            context->settingValue,
+            direction
+        );
+        MenuSingleLineSetDisplayText(
+            context,
+            HOME_BULBS_TEXT[context->settingValue],
+            0,
+            MENU_SINGLELINE_DISPLAY_UPDATE_MAIN
+        );
     }
     if (context->settingIdx == MENU_SINGLELINE_SETTING_IDX_PAIRINGS) {
         if (context->settingValue == CONFIG_SETTING_OFF) {
