@@ -20,6 +20,11 @@
 #define CD53_DISPLAY_STATUS_NEW 2
 #define CD53_DISPLAY_TIMER_INT 125
 #define CD53_DISPLAY_TEXT_LEN 11
+// Display width used for the Business CD / Cassette radios (CONFIG_UI_CD53).
+// TEST VALUE: increase / decrease to match the radio display. Must not exceed
+// 20, the maximum IBusCommandTELIKEDisplayWrite() will send.
+#define CD53_DISPLAY_TEXT_LEN_BUSINESS 16
+#define CD53_DISPLAY_TEXT_LEN_MAX 20
 #define CD53_MEDIA_STATE_OK 0
 #define CD53_MEDIA_STATE_CHANGE 1
 #define CD53_MEDIA_STATE_METADATA_OK 2

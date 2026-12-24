@@ -1205,6 +1205,26 @@ static void BMBTMenuSettingsAudio(BMBTContext_t *context)
     context->menu = BMBT_MENU_SETTINGS_AUDIO;
 }
 
+/**
+ * BMBTHomeLightsBulbsText()
+ *     Description:
+ *         Get the menu text for the Welcome / Follow Me Home lights bulbs
+ *     Params:
+ *         uint8_t bulbs - CONFIG_SETTING_HOME_LIGHTS_BULBS_* value
+ *     Returns:
+ *         char * - The text to display
+ */
+static char *BMBTHomeLightsBulbsText(uint8_t bulbs)
+{
+    // Kept to 14 characters or less to fit older GT index fields
+    if (bulbs == CONFIG_SETTING_HOME_LIGHTS_BULBS_SIDE_MARKER) {
+        return "Bulbs: Side";
+    } else if (bulbs == CONFIG_SETTING_HOME_LIGHTS_BULBS_BOTH) {
+        return "Bulbs: Hi+Side";
+    }
+    return "Bulbs: High";
+}
+
 static void BMBTMenuSettingsComfort(BMBTContext_t *context)
 {
     BMBTGTWriteTitleIndex(context, LocaleGetText(LOCALE_STRING_SETTINGS_COMFORT));
@@ -1314,30 +1334,36 @@ static void BMBTMenuSettingsComfort(BMBTContext_t *context)
             context,
             BMBT_MENU_IDX_SETTINGS_COMFORT_HOME_LIGHTS,
             LocaleGetText(LOCALE_STRING_HOME_LIGHTS_WELCOME),
-            1
+            0
         );
     } else if (homeLights == CONFIG_SETTING_HOME_LIGHTS_FOLLOW) {
         BMBTGTWriteIndex(
             context,
             BMBT_MENU_IDX_SETTINGS_COMFORT_HOME_LIGHTS,
             LocaleGetText(LOCALE_STRING_HOME_LIGHTS_FOLLOW),
-            1
+            0
         );
     } else if (homeLights == CONFIG_SETTING_HOME_LIGHTS_BOTH) {
         BMBTGTWriteIndex(
             context,
             BMBT_MENU_IDX_SETTINGS_COMFORT_HOME_LIGHTS,
             LocaleGetText(LOCALE_STRING_HOME_LIGHTS_BOTH),
-            1
+            0
         );
     } else {
         BMBTGTWriteIndex(
             context,
             BMBT_MENU_IDX_SETTINGS_COMFORT_HOME_LIGHTS,
             LocaleGetText(LOCALE_STRING_HOME_LIGHTS_OFF),
-            1
+            0
         );
     }
+    BMBTGTWriteIndex(
+        context,
+        BMBT_MENU_IDX_SETTINGS_COMFORT_HOME_LIGHTS_BULBS,
+        BMBTHomeLightsBulbsText(ConfigGetSetting(CONFIG_SETTING_COMFORT_HOME_LIGHTS_BULBS)),
+        0
+    );
     BMBTGTWriteIndex(context, BMBT_MENU_IDX_BACK, LocaleGetText(LOCALE_STRING_BACK), 0);
     BMBTGTBufferFlush(context);
     context->menu = BMBT_MENU_SETTINGS_COMFORT;
@@ -1982,6 +2008,18 @@ static void BMBTSettingsUpdateComfort(BMBTContext_t *context, uint8_t selectedId
             BMBTGTWriteIndex(context, selectedIdx, LocaleGetText(LOCALE_STRING_HOME_LIGHTS_OFF), 0);
         }
         ConfigSetSetting(CONFIG_SETTING_COMFORT_HOME_LIGHTS, homeLights);
+    } else if (selectedIdx == BMBT_MENU_IDX_SETTINGS_COMFORT_HOME_LIGHTS_BULBS) {
+        // Cycle: High Beam -> Side Marker -> Both -> High Beam
+        uint8_t bulbs = ConfigGetSetting(CONFIG_SETTING_COMFORT_HOME_LIGHTS_BULBS);
+        if (bulbs == CONFIG_SETTING_HOME_LIGHTS_BULBS_HIGH_BEAM) {
+            bulbs = CONFIG_SETTING_HOME_LIGHTS_BULBS_SIDE_MARKER;
+        } else if (bulbs == CONFIG_SETTING_HOME_LIGHTS_BULBS_SIDE_MARKER) {
+            bulbs = CONFIG_SETTING_HOME_LIGHTS_BULBS_BOTH;
+        } else {
+            bulbs = CONFIG_SETTING_HOME_LIGHTS_BULBS_HIGH_BEAM;
+        }
+        ConfigSetSetting(CONFIG_SETTING_COMFORT_HOME_LIGHTS_BULBS, bulbs);
+        BMBTGTWriteIndex(context, selectedIdx, BMBTHomeLightsBulbsText(bulbs), 0);
     } else if (selectedIdx == BMBT_MENU_IDX_BACK) {
         BMBTMenuSettings(context);
     }

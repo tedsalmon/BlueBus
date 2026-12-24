@@ -307,6 +307,10 @@
 #define IBUS_LM_HOME_OFF 0
 #define IBUS_LM_HOME_WELCOME 1
 #define IBUS_LM_HOME_FOLLOW 2
+// Bulbs to activate for Welcome / Follow Me Home lights
+#define IBUS_LM_HOME_BULBS_HIGH_BEAM 0
+#define IBUS_LM_HOME_BULBS_SIDE_MARKER 1
+#define IBUS_LM_HOME_BULBS_BOTH 2
 
 #define IBUS_LM_BULB_OFF 0x00
 
@@ -841,7 +845,7 @@ void IBusCommandIKECheckControlDisplayWrite(IBus_t *, char *);
 void IBusCommandIKECheckControlDisplayClear(IBus_t *);
 void IBusCommandIKENumbericDisplayWrite(IBus_t *, uint8_t, uint8_t);
 void IBusCommandIKENumbericDisplayClear(IBus_t *);
-void IBusCommandLMActivateBulbs(IBus_t *, uint8_t, uint8_t, uint8_t);
+void IBusCommandLMActivateBulbs(IBus_t *, uint8_t, uint8_t, uint8_t, uint8_t);
 void IBusCommandLMGetClusterIndicators(IBus_t *);
 void IBusCommandLMGetRedundantData(IBus_t *);
 void IBusCommandMIDButtonPress(IBus_t *, uint8_t, uint8_t);

@@ -2899,12 +2899,14 @@ void IBusCommandIRISDisplayWrite(IBus_t *ibus, char *text)
  *     Description:
  *        Light module diagnostics: Activate bulbs via STEUERN diagnostic job.
  *        Handles blinkers, parking/side marker lights, and welcome/follow-me
- *        home lighting (high beams + tail lamps).
+ *        home lighting (high beams and/or side markers + tail lamps).
  *     Params:
  *         IBus_t *ibus - The pointer to the IBus_t object
  *         uint8_t blinkerSide - left or right blinker
  *         uint8_t parkingLights - Activate the parking lights
  *         uint8_t homeLights - IBUS_LM_HOME_OFF / WELCOME / FOLLOW
+ *         uint8_t homeLightsBulbs - IBUS_LM_HOME_BULBS_HIGH_BEAM /
+ *             SIDE_MARKER / BOTH - the bulbs used for the home lights
  *     Returns:
  *         void
  */
@@ -2912,11 +2914,23 @@ void IBusCommandLMActivateBulbs(
     IBus_t *ibus,
     uint8_t blinkerSide,
     uint8_t parkingLights,
-    uint8_t homeLights
+    uint8_t homeLights,
+    uint8_t homeLightsBulbs
 ) {
     uint8_t blinker = IBUS_LSZ_BLINKER_OFF;
     uint8_t parkingLightLeft = IBUS_LM_BULB_OFF;
     uint8_t parkingLightRight = IBUS_LM_BULB_OFF;
+    // Determine which bulbs the Welcome / Follow Me Home lights should use
+    uint8_t homeLightsActive = (
+        homeLights == IBUS_LM_HOME_WELCOME ||
+        homeLights == IBUS_LM_HOME_FOLLOW
+    );
+    uint8_t homeHighBeam = homeLightsActive &&
+        homeLightsBulbs != IBUS_LM_HOME_BULBS_SIDE_MARKER;
+    uint8_t homeSideMarker = homeLightsActive && (
+        homeLightsBulbs == IBUS_LM_HOME_BULBS_SIDE_MARKER ||
+        homeLightsBulbs == IBUS_LM_HOME_BULBS_BOTH
+    );
     if (ibus->lmVariant == IBUS_LM_LME38) {
         switch (blinkerSide) {
             case IBUS_LM_BLINKER_LEFT:
@@ -2933,7 +2947,8 @@ void IBusCommandLMActivateBulbs(
         uint8_t tailRight = IBUS_LM_BULB_OFF;
         if (
             parkingLights == IBUS_LM_PARK_LIGHTS_FRONT ||
-            parkingLights == IBUS_LM_PARK_LIGHTS_FRONT_AND_REAR
+            parkingLights == IBUS_LM_PARK_LIGHTS_FRONT_AND_REAR ||
+            homeSideMarker
         ) {
             parkingLightLeft = IBUS_LME38_SIDE_MARKER_LEFT;
             parkingLightRight = IBUS_LME38_SIDE_MARKER_RIGHT;
@@ -2943,11 +2958,10 @@ void IBusCommandLMActivateBulbs(
             tailRight = IBUS_LME38_TAIL_LAMP_R;
         }
         uint8_t highBeam = IBUS_LM_BULB_OFF;
-        if (
-            homeLights == IBUS_LM_HOME_WELCOME ||
-            homeLights == IBUS_LM_HOME_FOLLOW
-        ) {
+        if (homeHighBeam) {
             highBeam = IBUS_LME38_HIGH_BEAM_L | IBUS_LME38_HIGH_BEAM_R;
+        }
+        if (homeLightsActive) {
             tailLeft = IBUS_LME38_TAIL_LAMP_L;
             tailRight = IBUS_LME38_TAIL_LAMP_R;
         }
@@ -2995,7 +3009,8 @@ void IBusCommandLMActivateBulbs(
         uint8_t tailInnerRight = IBUS_LM_BULB_OFF;
         if (
             parkingLights == IBUS_LM_PARK_LIGHTS_FRONT ||
-            parkingLights == IBUS_LM_PARK_LIGHTS_FRONT_AND_REAR
+            parkingLights == IBUS_LM_PARK_LIGHTS_FRONT_AND_REAR ||
+            homeSideMarker
         ) {
             parkingLightLeft = IBUS_LCM_SIDE_MARKER_LEFT;
             parkingLightRight = IBUS_LCM_SIDE_MARKER_RIGHT;
@@ -3007,11 +3022,10 @@ void IBusCommandLMActivateBulbs(
             tailInnerRight = IBUS_LCM_TAIL_LAMP_INNER_R;
         }
         uint8_t highBeam = IBUS_LM_BULB_OFF;
-        if (
-            homeLights == IBUS_LM_HOME_WELCOME ||
-            homeLights == IBUS_LM_HOME_FOLLOW
-        ) {
+        if (homeHighBeam) {
             highBeam = IBUS_LCM_HIGH_BEAM_L | IBUS_LCM_HIGH_BEAM_R;
+        }
+        if (homeLightsActive) {
             tailLeft = IBUS_LCM_TAIL_LAMP_L;
             tailInnerLeft = IBUS_LCM_TAIL_LAMP_INNER_L;
             tailRight = IBUS_LCM_TAIL_LAMP_R;
@@ -3063,7 +3077,8 @@ void IBusCommandLMActivateBulbs(
         uint8_t tailInnerRight = IBUS_LM_BULB_OFF;
         if (
             parkingLights == IBUS_LM_PARK_LIGHTS_FRONT ||
-            parkingLights == IBUS_LM_PARK_LIGHTS_FRONT_AND_REAR
+            parkingLights == IBUS_LM_PARK_LIGHTS_FRONT_AND_REAR ||
+            homeSideMarker
         ) {
             parkingLightLeft = IBUS_LCM_SIDE_MARKER_LEFT;
             parkingLightRight = IBUS_LCM_SIDE_MARKER_RIGHT;
@@ -3075,11 +3090,10 @@ void IBusCommandLMActivateBulbs(
             tailInnerRight = IBUS_LCM_II_TAIL_LAMP_INNER_R;
         }
         uint8_t highBeam = IBUS_LM_BULB_OFF;
-        if (
-            homeLights == IBUS_LM_HOME_WELCOME ||
-            homeLights == IBUS_LM_HOME_FOLLOW
-        ) {
+        if (homeHighBeam) {
             highBeam = IBUS_LCM_II_HIGH_BEAM_L | IBUS_LCM_II_HIGH_BEAM_R;
+        }
+        if (homeLightsActive) {
             tailLeft = IBUS_LCM_II_TAIL_LAMP_L;
             tailInnerLeft = IBUS_LCM_II_TAIL_LAMP_INNER_L;
             tailRight = IBUS_LCM_II_TAIL_LAMP_R;
@@ -3128,7 +3142,8 @@ void IBusCommandLMActivateBulbs(
         uint8_t tailRight = IBUS_LM_BULB_OFF;
         if (
             parkingLights == IBUS_LM_PARK_LIGHTS_FRONT ||
-            parkingLights == IBUS_LM_PARK_LIGHTS_FRONT_AND_REAR
+            parkingLights == IBUS_LM_PARK_LIGHTS_FRONT_AND_REAR ||
+            homeSideMarker
         ) {
             parkingLightLeft = IBUS_LSZ_SIDE_MARKER_LEFT;
             parkingLightRight = IBUS_LSZ_SIDE_MARKER_RIGHT;
@@ -3138,11 +3153,10 @@ void IBusCommandLMActivateBulbs(
             tailRight = IBUS_LSZ_TAIL_LAMP_R;
         }
         uint8_t highBeam = IBUS_LM_BULB_OFF;
-        if (
-            homeLights == IBUS_LM_HOME_WELCOME ||
-            homeLights == IBUS_LM_HOME_FOLLOW
-        ) {
+        if (homeHighBeam) {
             highBeam = IBUS_LSZ_HIGH_BEAM_L | IBUS_LSZ_HIGH_BEAM_R;
+        }
+        if (homeLightsActive) {
             tailLeft = IBUS_LSZ_TAIL_LAMP_L;
             tailRight = IBUS_LSZ_TAIL_LAMP_R;
         }
